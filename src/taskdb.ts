@@ -56,7 +56,7 @@ export class TaskDataBase {
         } else if (plugin.settings.useTaskFolder)
             filePath = plugin.settings.taskFolderName + "/" + filePath;
 
-        vaultManager.create(filePath, task.toFileProps());
+        vaultManager.create(filePath, "---\n" + task.toFileProps() + "---\n");
         // + create in calendar
     }
 
@@ -72,6 +72,8 @@ export class TaskDataBase {
 }
 
 export class TaskCalendar {
+    static UNDEF_SECTION: string = "u";
+
     static getCalendarFileName(plugin: JTMPlugin) {
         var taskCalendarFileName = plugin.settings.mwTaskCalendarFile;
         return (taskCalendarFileName.endsWith(".mw") 
@@ -110,10 +112,10 @@ export class TaskCalendar {
     static modifyTask(plugin: JTMPlugin, task: TaskInfo) {
         var vaulManager = plugin.app.vault;
         
-        this.getCalendarFile(plugin, this.getCalendarFileName(plugin)).then(
-            (fileValue) => {
-                vaulManager.read(fileValue).then(
-                    (bodyValue) => {
+        this.getCalendarFile(plugin, this.getCalendarFileName(plugin))
+            .then((fileValue) => {
+                vaulManager.read(fileValue)
+                    .then((bodyValue) => {
                         var taskLine = this.findTaskLine(bodyValue, task);
                         
                         if (taskLine == -1) {
@@ -131,7 +133,13 @@ export class TaskCalendar {
     static createTask(plugin: JTMPlugin, task: TaskInfo) {
         var vaulManager = plugin.app.vault;
         
-        this.getCalendarFile(plugin, this.getCalendarFileName(plugin)).then();
+        this.getCalendarFile(plugin, this.getCalendarFileName(plugin)).then(
+            (fileValue) => {
+                vaulManager.read(fileValue).then(
+                    (bodyValue) => {
+
+                    });
+            });
     }
 
     static deleteTask(plugin: JTMPlugin, task: TaskInfo) {
@@ -163,23 +171,43 @@ export class TaskCalendar {
 
     }
 
-    static getSectionedCalendar(plugin: JTMPlugin) : Promise<Map<string, string>> {
+    static getSectionedCalendar(plugin: JTMPlugin) : Promise<Map<string, Set<string>>> {
         var vaulManager = plugin.app.vault;
 
         return this.getCalendarFile(plugin, this.getCalendarFileName(plugin))
             .then(fileValue => vaulManager.read(fileValue))
             .then(bodyValue => {
-                var sectionMap = new Map<string, string>();
+                var sectionMap = new Map<string, Set<string>>();
 
+                var currentSection = TaskCalendar.UNDEF_SECTION;
                 for (var line of bodyValue.split("\n")) {
-
+                    if (line.startsWith("section")) {
+                        var sectionName = line.split(" ")[1];
+                        currentSection = sectionName != undefined ? sectionName.trim() : TaskCalendar.UNDEF_SECTION;
+                        if (currentSection != "" && !sectionMap.has(currentSection))
+                            sectionMap.set(currentSection, new Set<string>());
+                    } else if (line.startsWith("endSection")) {
+                        currentSection = TaskCalendar.UNDEF_SECTION;
+                    } else if (line.trim() != "") {
+                        var sectionSet = sectionMap.get(currentSection);
+                        if (sectionSet == undefined)
+                            sectionSet = new Set<string>();
+                        sectionSet.add(line.trim());
+                        sectionMap.set(currentSection, sectionSet);
+                    }
                 }
 
                 return sectionMap;
             });
     }
 
-    static writeSectionsToCalendar() {
+    static writeSectionsToCalendar(plugin: JTMPlugin, sections: Map<string, Set<string>>) {
+        var vaulManager = plugin.app.vault;
 
+        return this.getCalendarFile(plugin, this.getCalendarFileName(plugin))
+            .then(
+                (fileValue) => {
+                    
+                });
     }
 }
